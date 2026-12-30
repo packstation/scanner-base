@@ -1,9 +1,15 @@
-# Packstation worker base
+# Packstation scanner base
 
-[![Test](https://github.com/packstation/worker-base/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/packstation/worker-base/actions/workflows/test.yml?query=branch%3Amain)
-[![License](https://img.shields.io/github/license/packstation/worker-base)](LICENSE)
+[![Test](https://github.com/packstation/scanner-base/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/packstation/scanner-base/actions/workflows/test.yml?query=branch%3Amain)
+[![License](https://img.shields.io/github/license/packstation/scanner-base)](LICENSE)
 
 Start here to connect your own scanner to [Packstation](https://github.com/packstation/packstation). A Packstation worker sends files to a small HTTP service, and the service returns the result of your scanner. This repository contains that service in Python and in Go.
+
+```text
+Packstation  <-- mTLS --  worker  -- HTTP -->  your scanner
+```
+
+The worker is part of the Packstation image, so you only build the scanner. It needs no certificate.
 
 | Directory | You change | You keep |
 |---|---|---|

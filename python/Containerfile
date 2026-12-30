@@ -1,0 +1,7 @@
+FROM docker.io/library/python:3.12.15-slim@sha256:e8a38829209aea82774882e5157e1f7c3e8c8393ff53a697b3580896e57f345c
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY packstation.py scanner.py ./
+USER 65532:65532
+EXPOSE 8000
+CMD ["python3", "scanner.py"]

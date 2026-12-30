@@ -1,0 +1,53 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: api/update.sh --check
+      - name: Compare it with main of Packstation
+        if: github.event_name == 'schedule'
+        run: api/update.sh --check main
+
+  base:
+    strategy:
+      fail-fast: false
+      matrix: {language: [python, go]}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t scanner -f ${{ matrix.language }}/Containerfile ${{ matrix.language }}
+      - run: docker run -d --name scanner --read-only --cap-drop all --security-opt no-new-privileges --memory 256m --tmpfs /tmp -p 127.0.0.1:8000:8000 scanner
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q -r test/requirements.txt
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8000/v1/version
+          "$RUNNER_TEMP/venv/bin/python" test/check.py http://127.0.0.1:8000
+      - name: It stops by itself
+        run: |
+          docker stop -t 9 scanner
+          [ "$(docker inspect scanner --format '{{.State.ExitCode}}')" = 0 ]
+      - run: docker logs scanner
+        if: always()

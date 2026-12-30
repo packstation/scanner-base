@@ -53,7 +53,7 @@ For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an O
     .venv/bin/python test/check.py http://127.0.0.1:8000
     ```
 
-    The check sends harmless test files, like a worker does before it sends the first real file. It doesn't measure how much malware your scanner finds.
+    The check sends harmless test files. It doesn't measure how much malware your scanner finds.
 
 The service has no password and no TLS. Run it in a private network that only the worker can reach.
 

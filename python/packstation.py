@@ -1,5 +1,6 @@
 """The HTTP part of a custom scanner for Packstation, see api/scanner.yaml. You don't need to change this file."""
 
+import base64
 import json
 import os
 import select
@@ -12,6 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class NotReady(Exception):
     """The scanner is loading or busy. The worker sends the file again later."""
+
+
+class NoTests(Exception):
+    """The scanner has no own test files. The worker tests it with the EICAR test file."""
 
 
 class TimeLimit(Exception):
@@ -56,6 +61,11 @@ def _result(verdict, names, gaps):
     return result
 
 
+def test(name, content, verdict):
+    """A test file with the verdict that the scanner must give, for example "SUSPICIOUS"."""
+    return {"name": name, "content": base64.b64encode(content).decode(), "verdict": verdict}
+
+
 class File:
     """The file that the worker sends. It counts the bytes that you read."""
 
@@ -81,9 +91,12 @@ class _Handler(BaseHTTPRequestHandler):
     engine = None
 
     def do_GET(self):
-        if self.path != "/v1/version":
-            return self._respond(404, {"error": "not found"})
-        self._run(self.engine.version)
+        if self.path == "/v1/version":
+            self._run(self.engine.version)
+        elif self.path == "/v1/tests":
+            self._run(lambda: {"tests": self.engine.tests()})
+        else:
+            self._respond(404, {"error": "not found"})
 
     def do_POST(self):
         if self.path != "/v1/scan":
@@ -107,6 +120,8 @@ class _Handler(BaseHTTPRequestHandler):
         except (Disconnected, ConnectionError):
             self.close_connection = True
             return
+        except NoTests:
+            status, body = 404, {"error": "no own test files"}
         except NotReady as error:
             status, body = 503, {"error": str(error)}
         except TimeLimit as error:
@@ -137,7 +152,7 @@ class _Server(ThreadingHTTPServer):
 
 
 def serve(engine):
-    """Serves an engine with the methods version() and scan(file) on the port in PORT, by default 8000."""
+    """Serves an engine with the methods version(), tests() and scan(file) on the port in PORT, by default 8000."""
     _Handler.engine = engine
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())  # as the first process of a container, it would ignore the signal
     with _Server(("", int(os.environ.get("PORT", "8000"))), _Handler) as server:

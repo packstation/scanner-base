@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Checks a running scanner against api/scanner.yaml: check.py http://127.0.0.1:8000
 
-It sends the same kinds of files as a Packstation worker before the first real one. They are harmless.
+It sends the same kinds of files as a Packstation worker before the first real one. They are harmless. If the scanner has its
+own test files, it sends those, and the scanner may return any result for the EICAR test file.
 """
 
+import base64
 import datetime
 import http.client
 import io
 import json
+import random
 import secrets
 import socket
 import struct
@@ -21,8 +24,10 @@ import yaml
 
 CONTRACT = yaml.safe_load((Path(__file__).parent.parent / "api" / "scanner.yaml").read_text())
 EICAR = rb"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+WORDS = "apple bridge cloud door evening flower garden hill island jacket kitchen lake morning north orange paper".split()
 LARGE = 101 << 20  # zeros in front of the last file
 ALL = {"CLEAN", "MALICIOUS", "SUSPICIOUS", "UNKNOWN", "UNSUPPORTED"}
+FOUND = {"MALICIOUS", "SUSPICIOUS"}
 NOT_CLEAN = {"MALICIOUS", "SUSPICIOUS", "UNKNOWN"}  # UNSUPPORTED is not for archives
 
 
@@ -89,15 +94,6 @@ def main():
     if sys.version_info < (3, 11):
         sys.exit("check.py needs Python 3.11 or newer")
     address = urllib.parse.urlsplit(sys.argv[1])
-    virus = zipped(EICAR)
-    files = [  # name, content, size, expected verdicts
-        ("a text", f"A text without malware, {secrets.token_hex(8)}\n".encode(), None, {"CLEAN"}),
-        ("the EICAR test file", EICAR, None, {"MALICIOUS"}),
-        ("a ZIP file with the EICAR test file", virus, None, NOT_CLEAN),
-        ("an encrypted ZIP file", zipped(secrets.token_bytes(64), encrypted=True), None, {"UNKNOWN", "SUSPICIOUS"}),
-        ("an empty file", b"", None, ALL - {"MALICIOUS"}),
-        ("a file of 101 MB with a ZIP file at the end", large(virus), LARGE + len(virus), NOT_CLEAN),
-    ]
     failed = 0
 
     def step(name, check):
@@ -110,11 +106,46 @@ def main():
 
     def scan(content, size, expected):
         size = len(content) if size is None else size
-        result = follows("Result", request(address, "POST", "/v1/scan", content, size))
+        try:
+            result = follows("Result", request(address, "POST", "/v1/scan", content, size))
+        except (ValueError, OSError, http.client.HTTPException) as error:
+            if expected is None:
+                return error  # the worker accepts this too
+            raise
         rules(result, size)
-        if result["verdict"] not in expected:
+        if expected is not None and result["verdict"] not in expected:
             raise ValueError(f"the verdict is {result['verdict']}, expected {' or '.join(sorted(expected))}")
         return result["verdict"]
+
+    def own_tests():
+        """The scanner's own test files. Only 404 means that it has none."""
+        try:
+            tests = follows("Tests", request(address, "GET", "/v1/tests"))["tests"]
+        except LookupError:
+            return []
+        for test in tests:
+            test["content"] = base64.b64decode(test["content"], validate=True)
+        if not any(test["verdict"] in FOUND for test in tests):
+            raise ValueError("at least one test file must be SUSPICIOUS or MALICIOUS")
+        return tests
+
+    def files(own):
+        """Name, content, size and expected verdicts."""
+        if own:
+            found = next(test for test in own if test["verdict"] in FOUND)
+            yield "the EICAR test file, any result", EICAR, None, None
+            yield f"a ZIP file with {found['name']}", zipped(found["content"]), None, NOT_CLEAN
+            yield "a text", " ".join(random.choices(WORDS, k=8)).encode(), None, {"CLEAN"}
+            for test in own:
+                yield test["name"], test["content"], None, {test["verdict"]}
+        else:
+            virus = zipped(EICAR)
+            yield "a text", f"A text without malware, {secrets.token_hex(8)}\n".encode(), None, {"CLEAN"}
+            yield "the EICAR test file", EICAR, None, {"MALICIOUS"}
+            yield "a ZIP file with the EICAR test file", virus, None, NOT_CLEAN
+            yield "a file of 101 MB with a ZIP file at the end", large(virus), LARGE + len(virus), NOT_CLEAN
+        yield "an encrypted ZIP file", zipped(secrets.token_bytes(64), encrypted=True), None, {"UNKNOWN", "SUSPICIOUS"}
+        yield "an empty file", b"", None, ALL - {"MALICIOUS"}
 
     def version():
         body = follows("Version", request(address, "GET", "/v1/version"))
@@ -137,8 +168,17 @@ def main():
 
     step("the version", version)
     step("an unknown address", unknown_address)
-    for name, content, size, expected in files:
-        step(name, lambda: scan(content, size, expected))
+    own = None
+
+    def list_own():
+        nonlocal own
+        own = own_tests()
+        return len(own) or "none"
+
+    step("its own test files", list_own)
+    if own is not None:
+        for name, content, size, expected in files(own):
+            step(name, lambda: scan(content, size, expected))
     step("the version after an interrupted upload", interrupted)
     sys.exit(1 if failed else 0)
 

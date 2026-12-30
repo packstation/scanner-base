@@ -18,6 +18,7 @@ import (
 
 // Errors that the engine can return. The worker counts all others as a failed scan, and pauses before the next file.
 var (
+	ErrNoTests   = errors.New("no own test files")               // only for Tests: the worker uses the EICAR test file
 	ErrNotReady  = errors.New("the scanner is loading or busy")  // the worker sends the file again later
 	ErrTimeLimit = errors.New("the scan reached the time limit") // of the scanner itself
 )
@@ -41,6 +42,13 @@ type Result struct {
 type Finding struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
+}
+
+// Test is a test file with the verdict that the engine must give, for example "SUSPICIOUS".
+type Test struct {
+	Name    string `json:"name"`
+	Content []byte `json:"content"`
+	Verdict string `json:"verdict"`
 }
 
 // Clean means that the engine looked at all of the file and found nothing.
@@ -87,6 +95,10 @@ func handler(e *Engine) http.Handler {
 		v, err := e.Version()
 		respond(w, v, err)
 	})
+	mux.HandleFunc("GET /v1/tests", func(w http.ResponseWriter, _ *http.Request) {
+		tests, err := e.Tests()
+		respond(w, map[string][]Test{"tests": tests}, err)
+	})
 	mux.HandleFunc("POST /v1/scan", func(w http.ResponseWriter, r *http.Request) {
 		if r.ContentLength < 0 {
 			http.Error(w, "Content-Length is missing", http.StatusLengthRequired)
@@ -107,6 +119,8 @@ func handler(e *Engine) http.Handler {
 func respond(w http.ResponseWriter, body any, err error) {
 	status := http.StatusOK
 	switch {
+	case errors.Is(err, ErrNoTests):
+		status = http.StatusNotFound
 	case errors.Is(err, ErrNotReady):
 		status = http.StatusServiceUnavailable
 	case errors.Is(err, ErrTimeLimit):

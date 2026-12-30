@@ -14,6 +14,11 @@ class Engine:
         # "2027-01-31T06:00:00Z"), set maxSignatureAge to any in the policy.
         return {"engine_version": "example"}
 
+    def tests(self):
+        # If your scanner doesn't look for malware, or for more than that, return files that it knows, such as
+        # [packstation.test("card-number", b"Card 4111 1111 1111 1111", "SUSPICIOUS")].
+        raise packstation.NoTests
+
     def scan(self, file):
         # A file can have several GB, so this reads it in parts. If your engine needs a path, write the parts to a
         # tempfile.NamedTemporaryFile first.

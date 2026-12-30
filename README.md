@@ -16,14 +16,14 @@ The worker is part of the Packstation image, so you only build the scanner. It n
 | [python](python) | [scanner.py](python/scanner.py) | [packstation.py](python/packstation.py), without dependencies |
 | [go](go) | [scanner.go](go/scanner.go) | [packstation.go](go/packstation.go), without dependencies |
 
-For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an OpenAPI file with two requests.
+For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an OpenAPI file with two requests, and an optional one.
 
 > [!WARNING]
 > The examples only find the EICAR test file. Don't use them as a scanner.
 
 ## Write your scanner
 
-1. **Copy one of the directories** and replace `Engine`. It has two methods: one returns the versions of your scanner, and one scans a file.
+1. **Copy one of the directories** and replace `Engine`. `version` returns the versions of your scanner, and `scan` scans a file. If your scanner doesn't look for malware, but for example for card numbers, also return your own test files in `tests`: one that it must find is enough. See [Your own test files](https://github.com/packstation/packstation/blob/main/docs/custom-scanners.md#your-own-test-files).
 
 2. **Return one of five results:**
 

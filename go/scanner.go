@@ -23,6 +23,10 @@ type Engine struct{}
 // set maxSignatureAge to any in the policy.
 func (*Engine) Version() (Version, error) { return Version{Engine: "example"}, nil }
 
+// Tests is for scanners that don't look for malware, or for more than that. Return files that the engine knows, such as
+// []Test{{"card-number", []byte("Card 4111 1111 1111 1111"), "SUSPICIOUS"}}.
+func (*Engine) Tests() ([]Test, error) { return nil, ErrNoTests }
+
 // Scan looks at a file. It can have several GB, so this reads it in parts. If your engine needs a path, copy the file to
 // one from os.CreateTemp first. The context ends when the worker doesn't need the result any more.
 func (*Engine) Scan(_ context.Context, file io.Reader, _ int64) (Result, error) {

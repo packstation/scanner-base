@@ -29,7 +29,7 @@ type Version struct {
 	SignatureTime *time.Time `json:"signature_time,omitempty"`
 }
 
-// Result is what the engine says about a file. Use Clean, Malicious, Suspicious and Unknown.
+// Result is what the engine says about a file. Use Clean, Malicious, Suspicious, Unknown and Unsupported.
 type Result struct {
 	Verdict  string    `json:"verdict"`
 	Bytes    int64     `json:"bytes"` // the server sets it
@@ -56,6 +56,11 @@ func Suspicious(names ...string) Result {
 
 // Unknown means that the engine did not look at all of the file. A gap says what it left out, for example "Encrypted content".
 func Unknown(gaps ...string) Result { return Result{Verdict: "UNKNOWN", Gaps: gaps} }
+
+// Unsupported means that the engine recognized the format and doesn't check it, for example "Windows installer". Not for archives.
+func Unsupported(format string) Result {
+	return Result{Verdict: "UNSUPPORTED", Gaps: []string{format}}
+}
 
 func malware(names []string) (all []Finding) {
 	for _, name := range names {

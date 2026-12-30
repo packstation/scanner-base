@@ -20,7 +20,7 @@ var (
 type Engine struct{}
 
 // Version returns what the engine scans with. Change it only when the engine or its signatures change. Without SignatureTime,
-// set maxSignatureAge to ignore in the policy.
+// set maxSignatureAge to any in the policy.
 func (*Engine) Version() (Version, error) { return Version{Engine: "example"}, nil }
 
 // Scan looks at a file. It can have several GB, so this reads it in parts. If your engine needs a path, copy the file to

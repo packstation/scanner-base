@@ -42,6 +42,11 @@ def unknown(*gaps):
     return _result("UNKNOWN", (), gaps)
 
 
+def unsupported(name):
+    """The scanner recognized the format and doesn't check it, for example "Windows installer". Not for archives."""
+    return _result("UNSUPPORTED", (), (name,))
+
+
 def _result(verdict, names, gaps):
     result = {"verdict": verdict}
     if names:

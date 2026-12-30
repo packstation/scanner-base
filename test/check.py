@@ -22,7 +22,8 @@ import yaml
 CONTRACT = yaml.safe_load((Path(__file__).parent.parent / "api" / "scanner.yaml").read_text())
 EICAR = rb"X5O!P%@AP[4\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
 LARGE = 101 << 20  # zeros in front of the last file
-ALL = {"CLEAN", "MALICIOUS", "SUSPICIOUS", "UNKNOWN"}
+ALL = {"CLEAN", "MALICIOUS", "SUSPICIOUS", "UNKNOWN", "UNSUPPORTED"}
+NOT_CLEAN = {"MALICIOUS", "SUSPICIOUS", "UNKNOWN"}  # UNSUPPORTED is not for archives
 
 
 def follows(name, body):
@@ -43,6 +44,8 @@ def request(address, method, path, body=None, size=0):
     connection.request(method, path, body=body, headers=headers)
     response = connection.getresponse()
     data = response.read()
+    if response.status == 404:
+        raise LookupError("status 404")
     if response.status != 200:
         raise ValueError(f"status {response.status}: {data[:200]!r}")
     return json.loads(data)
@@ -51,15 +54,17 @@ def request(address, method, path, body=None, size=0):
 def rules(result, size):
     """The rules between the fields, which a schema can't express."""
     verdict, count = result["verdict"], result["bytes"]
-    malware = [f for f in result.get("findings", []) if f["type"] == "malware"]
+    findings = result.get("findings", [])
     gaps = result.get("coverage_gaps", [])
     if count > size or (count < size and verdict != "MALICIOUS" and not gaps):
         raise ValueError(f"bytes is {count}, but the file has {size}")
-    if verdict in ("MALICIOUS", "SUSPICIOUS") and not malware:
-        raise ValueError(f"{verdict} needs a malware finding")
-    if verdict in ("CLEAN", "UNKNOWN") and malware:
-        raise ValueError(f"{verdict} can't have a malware finding")
-    if verdict == "UNKNOWN" and not gaps or verdict == "CLEAN" and gaps:
+    if verdict == "MALICIOUS" and not any(f["type"] == "malware" for f in findings):
+        raise ValueError("MALICIOUS needs a finding of the type malware")
+    if verdict == "SUSPICIOUS" and not findings:
+        raise ValueError("SUSPICIOUS needs a finding")
+    if verdict in ("CLEAN", "UNKNOWN", "UNSUPPORTED") and findings:
+        raise ValueError(f"{verdict} can't have a finding")
+    if verdict in ("UNKNOWN", "UNSUPPORTED") and not gaps or verdict == "CLEAN" and gaps:
         raise ValueError(f"{verdict} with {len(gaps)} coverage gaps")
 
 
@@ -88,10 +93,10 @@ def main():
     files = [  # name, content, size, expected verdicts
         ("a text", f"A text without malware, {secrets.token_hex(8)}\n".encode(), None, {"CLEAN"}),
         ("the EICAR test file", EICAR, None, {"MALICIOUS"}),
-        ("a ZIP file with the EICAR test file", virus, None, ALL - {"CLEAN"}),
+        ("a ZIP file with the EICAR test file", virus, None, NOT_CLEAN),
         ("an encrypted ZIP file", zipped(secrets.token_bytes(64), encrypted=True), None, {"UNKNOWN", "SUSPICIOUS"}),
         ("an empty file", b"", None, ALL - {"MALICIOUS"}),
-        ("a file of 101 MB with a ZIP file at the end", large(virus), LARGE + len(virus), ALL - {"CLEAN"}),
+        ("a file of 101 MB with a ZIP file at the end", large(virus), LARGE + len(virus), NOT_CLEAN),
     ]
     failed = 0
 
@@ -99,7 +104,7 @@ def main():
         nonlocal failed
         try:
             print(f"ok    {name}: {check()}")
-        except (ValueError, OSError, http.client.HTTPException, jsonschema.ValidationError) as error:
+        except (ValueError, LookupError, OSError, http.client.HTTPException, jsonschema.ValidationError) as error:
             failed += 1
             print(f"FAIL  {name}: {getattr(error, 'message', None) or error}")
 
@@ -117,6 +122,13 @@ def main():
             raise ValueError("signature_time has no time zone")
         return body["engine_version"]
 
+    def unknown_address():
+        try:
+            request(address, "GET", "/v1/not-found")
+        except LookupError:
+            return "404"
+        raise ValueError("the status must be 404, but it is 200")
+
     def interrupted():
         with socket.create_connection((address.hostname, address.port or 80), timeout=10) as connection:
             connection.sendall(b"POST /v1/scan HTTP/1.1\r\nHost: scanner\r\nContent-Length: 10000000\r\n\r\n" + bytes(1000))
@@ -124,6 +136,7 @@ def main():
         return version()
 
     step("the version", version)
+    step("an unknown address", unknown_address)
     for name, content, size, expected in files:
         step(name, lambda: scan(content, size, expected))
     step("the version after an interrupted upload", interrupted)

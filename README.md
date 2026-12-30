@@ -25,7 +25,7 @@ For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an O
 
 1. **Copy one of the directories** and replace `Engine`. It has two methods: one returns the versions of your scanner, and one scans a file.
 
-2. **Return one of four results:**
+2. **Return one of five results:**
 
     | Result | Python | Go |
     |---|---|---|
@@ -33,6 +33,7 @@ For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an O
     | Malware. Packstation deletes the file by default. | `malicious("Name")` | `Malicious("Name")` |
     | Not sure. The policy decides. | `suspicious("Name")` | `Suspicious("Name")` |
     | Not all of the file was scanned, for example because it is encrypted or too large | `unknown("Encrypted content")` | `Unknown("Encrypted content")` |
+    | The scanner recognized the format and doesn't check it. Not for archives. | `unsupported("Windows installer")` | `Unsupported("Windows installer")` |
 
 3. **Report errors.** Don't return a result if a scan fails:
 

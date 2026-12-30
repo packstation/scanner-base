@@ -11,7 +11,7 @@ ARCHIVES = (b"\x1f\x8b", b"7z\xbc\xaf\x27\x1c", b"Rar!", b"BZh", b"\xfd7zXZ", b"
 class Engine:
     def version(self):
         # Change the versions only when the engine or its signatures change. Without signature_time (RFC 3339, for example
-        # "2027-01-31T06:00:00Z"), set maxSignatureAge to ignore in the policy.
+        # "2027-01-31T06:00:00Z"), set maxSignatureAge to any in the policy.
         return {"engine_version": "example"}
 
     def scan(self, file):

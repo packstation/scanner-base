@@ -23,7 +23,7 @@ For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an O
 
 ## Write your scanner
 
-1. **Copy one of the directories** and replace `Engine`. `version` returns the versions of your scanner, and `scan` scans a file. If your scanner doesn't look for malware, but for example for card numbers, also return your own test files in `tests`: one that it must find is enough. See [Your own test files](https://github.com/packstation/packstation/blob/main/docs/custom-scanners.md#your-own-test-files).
+1. **Copy one of the directories** and replace `Engine`. `version` returns the versions of your scanner, and `scan` scans a file. If your scanner doesn't look for malware, but for example for card numbers, also return your own test files in `tests`: one that it must find is enough. See [Your own test files](https://packstation.github.io/packstation/custom-scanners#your-own-test-files).
 
 2. **Return one of five results:**
 
@@ -64,7 +64,7 @@ For another language, implement [api/scanner.yaml](api/scanner.yaml). It is an O
 
 The service has no password and no TLS. Run it in a private network that only the worker can reach.
 
-To connect it to Packstation, see [Custom scanners](https://github.com/packstation/packstation/blob/main/docs/custom-scanners.md).
+To connect it to Packstation, see [Custom scanners](https://packstation.github.io/packstation/custom-scanners).
 
 ## The API file
 

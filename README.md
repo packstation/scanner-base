@@ -68,4 +68,4 @@ To connect it to Packstation, see [Custom scanners](https://packstation.github.i
 
 ## The API file
 
-`api/scanner.yaml` is a copy from the Packstation repository, and `api/ref` contains the commit. Don't edit it here. To update it, run `api/update.sh COMMIT`. The tests fail if the copy is different, and a weekly test fails if Packstation has a newer version.
+`api/scanner.yaml` is a copy from the Packstation repository, and `api/ref` names the release that it is from. Don't edit it here. To update it, run `api/update.sh` with the tag of a release, for example `v0.1.0`. The tests fail if the copy is different, and a weekly test fails if Packstation has a newer version.
